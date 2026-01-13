@@ -177,7 +177,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <form method="post" action="">
             <div class="form-group">
-                <label for="fullName">กรอกชื่อ-นามสกุล (แบบเต็ม):</label>
+                <label for="fullName">กรอกชื่อ-นามสกุล :</label>
                 <input type="text" id="fullName" name="fullName" placeholder="เช่น นายสมชาย ใจดี หรือ ผศ.ดร.มานะ ณ กลาง"
                     value="<?php echo htmlspecialchars($fullInput); ?>" required>
             </div>

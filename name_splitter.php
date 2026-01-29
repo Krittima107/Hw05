@@ -1,9 +1,10 @@
 <?php
 $fullInput = "";
-$title = "";
-$firstName = "";
-$lastName = "";
+$title = "";     // ตัวแปรเก็บคำนำหน้า (รวมกันหลายอัน)
+$firstName = ""; // ตัวแปรเก็บชื่อจริง
+$lastName = "";  // ตัวแปรเก็บนามสกุล
 
+// รายชื่อคำนำหน้า
 $prefixes = [
     "ว่าที่ ร.ต.",
     "พล.ต.อ.",
@@ -18,6 +19,10 @@ $prefixes = [
     "ผศ.ดร.",
     "ศ.ดร.",
     "รศ.ดร.",
+    "ดร.",
+    "ผศ.",
+    "รศ.",
+    "ศ.",
     "ทพญ.",
     "นพ.",
     "พญ.",
@@ -29,38 +34,54 @@ $prefixes = [
     "น.ส.",
     "ม.ร.ว.",
     "ม.ล.",
-    "ดร.",
-    "ผศ.",
-    "รศ.",
-    "ศ.",
+    "มรว.",
     "นาย",
     "นาง",
     "พระ",
     "สามเณร",
     "สว.",
-    "ด.ต.",
-    "มรว."
+    "ด.ต."
 ];
+
+// 1. เรียงลำดับคำนำหน้าจาก ยาว -> สั้น (สำคัญมาก เพื่อป้องกันการตัดคำผิด เช่น นางสาว โดนตัดแค่ นาง)
+usort($prefixes, function ($a, $b) {
+    return mb_strlen($b) - mb_strlen($a);
+});
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $fullInput = isset($_POST['fullName']) ? trim($_POST['fullName']) : "";
 
     if (!empty($fullInput)) {
         $tempName = $fullInput;
+        $foundPrefix = true;
 
-        foreach ($prefixes as $p) {
-            if (mb_strpos($tempName, $p) === 0) {
-                $title = $p;
-                $tempName = mb_substr($tempName, mb_strlen($p));
-                $tempName = trim($tempName);
-                break;
+        // 2. วนลูปเช็คคำนำหน้าซ้ำๆ จนกว่าจะหาไม่เจอ (รองรับคำนำหน้าหลายชั้น)
+        while ($foundPrefix) {
+            $foundPrefix = false; // รีเซ็ตสถานะก่อนเริ่มรอบใหม่
+
+            foreach ($prefixes as $p) {
+                // เช็คว่า string ตอนนี้ ขึ้นต้นด้วยคำนำหน้านี้หรือไม่
+                if (mb_strpos($tempName, $p) === 0) {
+                    $title .= $p; // เก็บคำนำหน้าที่เจอต่อท้ายไปเรื่อยๆ
+
+                    // ตัดคำนำหน้านั้นออกจากชื่อ
+                    $tempName = mb_substr($tempName, mb_strlen($p));
+                    $tempName = trim($tempName); // ตัดช่องว่างส่วนเกินออก (กรณีพิมพ์ ด.ช. ร.ต.ต. เว้นวรรค)
+
+                    $foundPrefix = true; // บอกว่ารอบนี้เจอ ให้วนลูป while ต่อเผื่อมีอีก
+                    break; // ออกจาก foreach เพื่อเริ่มเช็คคำนำหน้าชุดใหม่กับ string ที่เหลือ
+                }
             }
         }
 
+        // 3. แยกชื่อกับนามสกุล (รองรับนามสกุลที่มีเว้นวรรค)
+        // ระเบิดข้อความด้วยช่องว่าง
         $parts = explode(' ', $tempName);
 
+        // ก้อนแรกคือชื่อจริงเสมอ (ดึงออกและลบจาก array)
         $firstName = array_shift($parts);
 
+        // ก้อนที่เหลือคือนามสกุล (เอามารวมกันด้วยช่องว่าง)
         $lastName = implode(' ', $parts);
     }
 }
@@ -71,7 +92,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 <head>
     <meta charset="UTF-8">
-    <title>HW05: โปรแกรมแยกชื่อสกุล</title>
+    <title>HW05: โปรแกรมแยกชื่อสกุล (Advanced)</title>
     <style>
         body {
             font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
@@ -167,6 +188,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             border: 1px solid rgba(255, 255, 255, 0.2);
             color: #ffd700;
         }
+
+        .hint {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 5px;
+        }
     </style>
 </head>
 
@@ -178,8 +205,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <form method="post" action="">
             <div class="form-group">
                 <label for="fullName">กรอกชื่อ-นามสกุล :</label>
-                <input type="text" id="fullName" name="fullName" placeholder="เช่น นายสมชาย ใจดี หรือ ผศ.ดร.มานะ ณ กลาง"
+                <input type="text" id="fullName" name="fullName" placeholder="เช่น ด.ช.ร.ต.ต.กฤติมา ทินจันทร์"
                     value="<?php echo htmlspecialchars($fullInput); ?>" required>
+                <div class="hint">*รองรับคำนำหน้าซ้อนกันหลายชั้น</div>
             </div>
 
             <button type="submit" class="btn-submit">แยกชื่อ-สกุล</button>
